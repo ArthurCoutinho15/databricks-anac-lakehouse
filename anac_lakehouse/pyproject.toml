@@ -11,6 +11,7 @@ dependencies = [
     # add dependencies to the 'environment' section of your pipeline.yml file instead
     "requests",
     "beautifulsoup4",
+    "faker",
 ]
 
 [dependency-groups]
@@ -33,6 +34,8 @@ ingest_bcb = "anac_lakehouse.lakehouse.landing.bcb_ingestion:main"
 bcb_bronze = "anac_lakehouse.lakehouse.bronze.bcb_bronze:main"
 ingest_anp = "anac_lakehouse.lakehouse.landing.anp_ingestion:main"
 anp_bronze = "anac_lakehouse.lakehouse.bronze.anp_bronze:main"
+ingest_frota = "anac_lakehouse.lakehouse.landing.frota_ingestion:main"
+frota_bronze = "anac_lakehouse.lakehouse.bronze.frota_bronze:main"
 
 [build-system]
 requires = ["hatchling"]
