@@ -148,6 +148,33 @@ resource (`catalog`/`schema: silver`/`configuration: {catalog: ${var.catalog}}`/
   `LandingToBronze._sanitize_column_name`, which also must leave `_`-prefixed system columns like
   `_rescued_data` alone — don't let the sanitizer strip that leading underscore).
 
+### Frota (synthetic fleet CDC) Silver: `apply_changes`, not `_read_and_standardize`
+
+`frota_silver.py` doesn't follow the `@dp.table` + `_read_and_standardize()` + quarantine shape the
+other four Silvers use — it's Lakeflow's AUTO CDC feature (`DESAFIO.md` calls it "AUTO CDC /
+APPLY CHANGES"; the Python function is still named `apply_changes`, confirmed against the local
+`dlt` module — `pyspark.pipelines` isn't pip-installable locally to check directly, but its API
+mirrors classic `dlt` 1:1 down to kwarg names). Shape: a `@dp.view` standardizes/filters the
+Bronze CDC feed, `dp.create_streaming_table(name=..., expect_all_or_drop={...})` declares the
+empty target (expectations go here, not on the view), then a module-level `dp.apply_changes(target=,
+source=, keys=, sequence_by=, apply_as_deletes=, stored_as_scd_type=2, ...)` call — not a
+decorated function — populates it.
+
+- **Don't hand-roll dedup or ordering here.** `apply_changes` already treats same-key/same-
+  `sequence_by` rows as idempotent (handles the generator's ~2% exact duplicates) and applies
+  changes in `sequence_by` order regardless of arrival order (handles the ~2% out-of-order events).
+  That's the entire reason to reach for this feature instead of the watermark-dedup pattern used
+  elsewhere.
+- `sequence_by` is `sequence_num`, not `event_ts` — `src/clients/frota_generator.py` deliberately
+  corrupts `event_ts` for ~2% of events (swaps it with an adjacent event's timestamp within the
+  same aircraft) specifically to prove the pipeline relies on `sequence_num`, not on the clock.
+- `apply_as_deletes="operation = 'DELETE'"` is what turns a `DELETE` row into a proper SCD2 closed-
+  out record rather than removing history.
+- Invalid rows (missing `id_aeronave`/`sequence_num`) can't flow through `apply_changes` at all — a
+  row without a key can't be keyed. They're filtered out in the `@dp.view` *before* `apply_changes`
+  sees them, and a separate `@dp.table` reads Bronze directly with the negated condition for the
+  quarantine table — don't try to quarantine post-`apply_changes`.
+
 ### REST API sources: per-entity watermark table + JSON Lines landing
 
 Open-Meteo and BCB (unlike the file-based VRA/OurAirports) are REST APIs called per entity

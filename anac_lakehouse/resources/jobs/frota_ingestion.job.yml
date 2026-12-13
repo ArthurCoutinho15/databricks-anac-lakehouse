@@ -1,0 +1,18 @@
+resources:
+  jobs:
+    frota_ingestion_job:
+      name: frota_ingestion_job
+      tasks:
+        - task_key: ingest_frota
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: ingest_frota
+            parameters:
+              - ${var.catalog}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../../dist/*.whl
