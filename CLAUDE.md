@@ -12,6 +12,13 @@ the source of truth for scope and requirements, not this file.
 
 The actual code lives in `anac_lakehouse/`, a single Databricks Asset Bundle (DAB) project.
 
+A second spec, `Desafio Ask Your Data da Aviação Brasileira.md` (repo root), adds a Fase 6 on top
+of `DESAFIO.md`: a local, no-paid-LLM "Ask Your Data" agent (Ollama + a semantic metric layer +
+MLflow tracing) that reads only the Gold layer and the `ml` schema through a read-only SQL
+warehouse identity. It's a later-phase extension, not a replacement — it only makes sense once
+Fase 3 (Gold/Kimball star) and Fase 4 (ML) from `DESAFIO.md` exist, since the agent consumes the
+star schema and the batch-scoring predictions, not raw sources. Don't pull work from it forward.
+
 ## Commands
 
 Run from inside `anac_lakehouse/`:

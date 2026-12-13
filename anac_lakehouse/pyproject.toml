@@ -32,6 +32,7 @@ open_meteo_bronze = "anac_lakehouse.lakehouse.bronze.open_meteo_bronze:main"
 ingest_bcb = "anac_lakehouse.lakehouse.landing.bcb_ingestion:main"
 bcb_bronze = "anac_lakehouse.lakehouse.bronze.bcb_bronze:main"
 ingest_anp = "anac_lakehouse.lakehouse.landing.anp_ingestion:main"
+anp_bronze = "anac_lakehouse.lakehouse.bronze.anp_bronze:main"
 
 [build-system]
 requires = ["hatchling"]
