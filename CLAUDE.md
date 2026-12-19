@@ -174,6 +174,14 @@ decorated function — populates it.
   row without a key can't be keyed. They're filtered out in the `@dp.view` *before* `apply_changes`
   sees them, and a separate `@dp.table` reads Bronze directly with the negated condition for the
   quarantine table — don't try to quarantine post-`apply_changes`.
+- **`__START_AT`/`__END_AT` are not timestamps here — confirmed by actually running the Gold dbt
+  job.** With `stored_as_scd_type=2`, these generated columns take the *type of `sequence_by`*, not
+  wall-clock time; since `sequence_by="sequence_num"` (a `BIGINT`), they come out as `BIGINT` too. A
+  `dim_aeronave` model that `UNION ALL`s them against a `TIMESTAMP` "unknown member" row fails with
+  `INCOMPATIBLE_COLUMN_TYPE`. Don't reach for `__START_AT`/`__END_AT` for anything date-shaped —
+  `dbt/gold/models/marts/gold/dim_aeronave.sql` instead derives `vigente_desde`/`vigente_ate` from
+  the row's own `event_ts` (which survives into the target table since only `operation` is
+  excluded) via `lead(event_ts) over (partition by id_aeronave order by sequence_num)`.
 
 ### REST API sources: per-entity watermark table + JSON Lines landing
 
