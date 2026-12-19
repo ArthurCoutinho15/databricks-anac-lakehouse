@@ -1,21 +1,33 @@
 -- SCD2: histórico já resolvido na Silver via apply_changes (AUTO CDC), não refazemos
--- aqui. __START_AT/__END_AT são os nomes de coluna que o Lakeflow gera por padrão com
--- stored_as_scd_type=2 -- NÃO confirmado contra a tabela real ainda (só contra a
--- documentação); conferir o describe de silver.aeronave na primeira execução do job e
--- ajustar o nome aqui se vier diferente.
+-- aqui. A ordenação das versões usa sequence_num (fonte de verdade do gerador), não
+-- event_ts (propositalmente corrompido em ~2% dos eventos -- ver frota_generator.py).
 --
--- Surrogate key por (id_aeronave, __START_AT): uma linha por *versão*, não por
--- aeronave -- é o que faz o join ponto-no-tempo do fato_voo funcionar certo.
+-- __START_AT/__END_AT (gerados pelo apply_changes) NÃO servem pra vigente_desde/
+-- vigente_ate: confirmado rodando o job de verdade que vêm como BIGINT (refletem o tipo
+-- do sequence_by, que é sequence_num, não um timestamp) -- um UNION contra o membro
+-- desconhecido (TIMESTAMP) quebrou com INCOMPATIBLE_COLUMN_TYPE. Em vez disso, calculamos
+-- vigente_desde/vigente_ate a partir do próprio event_ts da linha (que sobrevive no
+-- target, não foi excluído pelo apply_changes) via lead() ordenado por sequence_num --
+-- fica em TIMESTAMP de verdade, comparável com partida_prevista no fato_voo, ao custo de
+-- ~2% de imprecisão herdada da corrupção proposital do gerador (aceitável: o que importa
+-- pro join ponto-no-tempo é a ordem relativa das versões, que sequence_num garante).
 with aeronaves as (
 
-    select * from {{ ref('stg_silver__aeronave') }}
+    select
+        *,
+        lead(event_ts) over (
+            partition by id_aeronave
+            order by sequence_num
+        ) as proxima_versao_em
+
+    from {{ ref('stg_silver__aeronave') }}
 
 ),
 
 final as (
 
     select
-        {{ dbt_utils.generate_surrogate_key(['id_aeronave', '__START_AT']) }} as sk_aeronave,
+        {{ dbt_utils.generate_surrogate_key(['id_aeronave', 'sequence_num']) }} as sk_aeronave,
         id_aeronave,
         matricula,
         modelo,
@@ -23,9 +35,9 @@ final as (
         assentos,
         companhia_icao,
         ano_fabricacao,
-        __START_AT as vigente_desde,
-        __END_AT as vigente_ate,
-        __END_AT is null as e_versao_atual
+        event_ts as vigente_desde,
+        proxima_versao_em as vigente_ate,
+        proxima_versao_em is null as e_versao_atual
 
     from aeronaves
 
