@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: silver
+    schema: silver
+    description: >
+      Tabelas Silver, produzidas pelas pipelines Lakeflow Declarative Pipelines
+      (fora do dbt) -- já tipadas, deduplicadas e com nomes em português. O dbt só
+      lê daqui pra construir a Gold, nunca escreve no schema silver.
+    tables:
+      - name: vra
+        description: Voos VRA tipados e deduplicados (fato_voo na Gold).
+      - name: aeroporto
+        description: Aeroportos (OurAirports), só o snapshot mais recente por aeroporto.
+      - name: aeronave
+        description: >
+          Cadastro de aeronaves com histórico SCD2 já aplicado via apply_changes
+          (AUTO CDC) -- a Gold só adiciona surrogate key, não refaz o SCD2.
+      - name: clima_aeroporto_hora
+        description: Clima horário por aeroporto (Open-Meteo).
+      - name: bcb
+        description: Séries do BCB (câmbio e IPCA), granularidades diferentes.
+      - name: anp_qav
+        description: Preço médio do QAV por município e ano (ANP).

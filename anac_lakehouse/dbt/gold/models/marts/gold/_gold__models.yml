@@ -1,0 +1,197 @@
+version: 2
+
+models:
+  - name: dim_data
+    description: Dimensão de calendário gerada (2000-01-01 a 2030-12-31), sem fonte externa.
+    columns:
+      - name: id_data
+        description: Surrogate key no formato YYYYMMDD.
+        data_tests:
+          - unique
+          - not_null
+      - name: data
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_hora
+    description: Dimensão de hora do dia (0-23), sem fonte externa.
+    columns:
+      - name: id_hora
+        data_tests:
+          - unique
+          - not_null
+      - name: hora
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_aeroporto
+    description: >
+      Aeroportos (OurAirports), conformada -- usada como origem/destino no fato_voo
+      (role-playing) e em papel único no fato_clima_aeroporto_hora.
+    columns:
+      - name: sk_aeroporto
+        data_tests:
+          - unique
+          - not_null
+      - name: icao
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_companhia
+    description: >
+      Degenerada -- nenhuma das 6 fontes é um cadastro de companhias; derivada dos
+      ICAOs distintos vistos na VRA e na frota sintética.
+    columns:
+      - name: sk_companhia
+        data_tests:
+          - unique
+          - not_null
+      - name: codigo_icao
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_justificativa
+    description: >
+      Degenerada -- de-para real da ANAC ainda não ingerido (DESAFIO.md Fase 2,
+      pendência registrada); descricao fica nula até existir.
+    columns:
+      - name: sk_justificativa
+        data_tests:
+          - unique
+          - not_null
+      - name: codigo_justificativa
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_municipio
+    description: Derivada da ANP -- só os municípios cobertos pela tabela de preço do QAV.
+    columns:
+      - name: sk_municipio
+        data_tests:
+          - unique
+          - not_null
+      - name: municipio
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_aeronave
+    description: >
+      SCD2 -- histórico já resolvido na Silver via apply_changes (AUTO CDC). Uma linha
+      por versão de aeronave, não por aeronave.
+    columns:
+      - name: sk_aeronave
+        data_tests:
+          - unique
+          - not_null
+      - name: id_aeronave
+        data_tests:
+          - not_null
+
+  - name: fato_voo
+    description: >
+      1 voo por data prevista de partida (icao_companhia + numero_voo + partida_prevista).
+      sk_aeronave é sintético -- ver comentário no .sql e docs/bus_matrix.md.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - icao_companhia
+              - numero_voo
+              - partida_prevista
+    columns:
+      - name: chave_voo
+        data_tests:
+          - unique
+          - not_null
+      - name: id_data
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_data')
+                field: id_data
+      - name: sk_aeroporto_origem
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_aeroporto')
+                field: sk_aeroporto
+      - name: sk_aeroporto_destino
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_aeroporto')
+                field: sk_aeroporto
+      - name: sk_companhia
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_companhia')
+                field: sk_companhia
+      - name: sk_aeronave
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_aeronave')
+                field: sk_aeronave
+      - name: sk_justificativa
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_justificativa')
+                field: sk_justificativa
+      - name: cancelado
+        data_tests:
+          - not_null
+
+  - name: fato_clima_aeroporto_hora
+    description: Fato periódico. 1 hora, em 1 aeroporto (icao + data_hora).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - icao
+              - data_hora
+    columns:
+      - name: sk_aeroporto
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_aeroporto')
+                field: sk_aeroporto
+
+  - name: fato_indicador_economico_dia
+    description: >
+      Câmbio (diário) e IPCA (mensal) na mesma tabela, grãos nativos diferentes --
+      filtrar por serie_nome. data fica degenerada (ver docs/bus_matrix.md, decisão 2).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - codigo
+              - data
+    columns:
+      - name: valor
+        data_tests:
+          - not_null
+
+  - name: fato_qav_municipio_ano
+    description: Preço médio do QAV por município e ano (ANP). ano fica degenerado.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - municipio
+              - ano
+    columns:
+      - name: sk_municipio
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_municipio')
+                field: sk_municipio
