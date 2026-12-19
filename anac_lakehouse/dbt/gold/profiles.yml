@@ -1,0 +1,14 @@
+# Só pra rodar `dbt` local (iterar nos models). O job do bundle não usa esse arquivo --
+# o dbt_task gera o profile sozinho a partir de catalog/schema/warehouse_id declarados
+# no resources/jobs/*.job.yml.
+aero_gold:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'anac') }}"
+      schema: gold
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 4

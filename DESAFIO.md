@@ -194,47 +194,47 @@ Catálogos sugeridos no Unity Catalog: `aero_dev` e `aero_prod`, com schemas `la
 
 ### Fase 0 – Fundação (semana 1)
 
-- [ ] Workspace Databricks configurado (verificar se o Free Edition permite chamadas às APIs externas)
-- [ ] Databricks CLI instalado e autenticado
-- [ ] `databricks bundle init` e estrutura do repositório criada
-- [ ] Targets `dev` (modo `development`) e `prod` definidos no `databricks.yml`
-- [ ] Variáveis de bundle para catálogo e schemas
-- [ ] Catálogos e schemas criados (via bundle ou script versionado, nunca na mão)
-- [ ] Volumes de landing criados
-- [ ] Pacote Python com `pyproject.toml` gerando wheel
-- [ ] Secret scope criado (se alguma fonte precisar de credencial)
-- [ ] GitHub Actions: `bundle validate` + pytest em todo PR
-- [ ] `databricks bundle deploy -t dev` funcionando com um job "hello world"
+- [x] Workspace Databricks configurado (verificar se o Free Edition permite chamadas às APIs externas)
+- [x] Databricks CLI instalado e autenticado
+- [x] `databricks bundle init` e estrutura do repositório criada
+- [x] Targets `dev` (modo `development`) e `prod` definidos no `databricks.yml`
+- [x] Variáveis de bundle para catálogo e schemas
+- [x] Catálogos e schemas criados (via bundle ou script versionado, nunca na mão)
+- [x] Volumes de landing criados
+- [x] Pacote Python com `pyproject.toml` gerando wheel
+- [ ] Secret scope criado (se alguma fonte precisar de credencial) — nenhuma fonte até agora precisou (todas são APIs/arquivos públicos sem auth)
+- [ ] GitHub Actions: `bundle validate` + pytest em todo PR — `bundle validate` roda no CI; pytest ainda não, porque não existe nenhum teste escrito ainda (ver Fase 2)
+- [x] `databricks bundle deploy -t dev` funcionando (bem além de "hello world" — os 6 jobs de ingestão/ETL das fontes já rodam de verdade)
 
 ### Fase 1 – Bronze (semanas 2 e 3)
 
-- [ ] **VRA:** script de download dos CSVs mensais para o Volume
-- [ ] **VRA:** Auto Loader com `schemaEvolutionMode` e `_rescued_data`
-- [ ] **VRA:** carga de pelo menos 3 anos de histórico
-- [ ] **Open-Meteo:** cliente com retry, backoff e controle de rate limit
-- [ ] **Open-Meteo:** tabela de controle de watermark por aeroporto
-- [ ] **OurAirports:** ingestão do `airports.csv` (snapshot diário)
-- [ ] **BCB:** ingestão particionada respeitando o limite de 10 anos por chamada
-- [ ] **ANP:** parser defensivo para as planilhas/CSVs de QAV
-- [ ] **Frota CDC:** gerador escrito, testado e gravando no Volume
-- [ ] Nenhuma regra de negócio aplicada na bronze
-- [ ] Metadados de ingestão em todas as tabelas (`_source_file`, `_ingested_at`, `_row_hash`)
-- [ ] Reprocessar um mês não duplica dados (idempotência)
+- [x] **VRA:** script de download dos CSVs mensais para o Volume
+- [x] **VRA:** Auto Loader com `schemaEvolutionMode` e `_rescued_data`
+- [x] **VRA:** carga de pelo menos 3 anos de histórico (2023 em diante)
+- [x] **Open-Meteo:** cliente com retry, backoff e controle de rate limit
+- [x] **Open-Meteo:** tabela de controle de watermark por aeroporto
+- [x] **OurAirports:** ingestão do `airports.csv` (snapshot diário)
+- [x] **BCB:** ingestão particionada respeitando o limite de 10 anos por chamada
+- [ ] **ANP:** parser defensivo para as planilhas/CSVs de QAV — decisão consciente de **não** automatizar a descoberta de edição/tabela (ver ADR 001 em `docs/decisoes.md`); client usa uma URL fixa, validada manualmente
+- [x] **Frota CDC:** gerador escrito, testado (duplicata e fora-de-ordem confirmados em teste local) e gravando no Volume
+- [x] Nenhuma regra de negócio aplicada na bronze
+- [x] Metadados de ingestão em todas as tabelas (`_source_file`, `_ingested_at`, `_row_hash`)
+- [ ] Reprocessar um mês não duplica dados (idempotência) — o mecanismo existe (checkpoint do Auto Loader em todas as fontes via `LandingToBronze`), mas ainda não testei isso explicitamente re-rodando um mês
 
 ### Fase 2 – Silver (semanas 4 e 5)
 
-- [ ] Pipeline em Lakeflow Declarative Pipelines declarado no bundle
-- [ ] Expectations em todas as tabelas, com a escolha de `warn`/`drop`/`fail` documentada
-- [ ] Tabelas de quarentena para registros inválidos
-- [ ] VRA: tipagem, deduplicação e padronização de colunas entre layouts antigos e novos
-- [ ] VRA: conversão de horários locais para UTC (usando o fuso do aeroporto)
-- [ ] VRA: cálculo de `atraso_partida_min` e `atraso_chegada_min`
-- [ ] De-para de códigos de justificativa de atraso
-- [ ] Clima: JSON achatado para granularidade aeroporto × hora
-- [ ] Aeroportos: reconciliação ICAO/IATA ANAC × OurAirports, com relatório de não encontrados
-- [ ] Câmbio: série diária completa com forward-fill
-- [ ] Frota: `AUTO CDC` / `APPLY CHANGES` com SCD tipo 2, tratando duplicados e fora de ordem
-- [ ] Testes unitários das funções de transformação
+- [x] Pipeline em Lakeflow Declarative Pipelines declarado no bundle (6 pipelines, uma por fonte)
+- [x] Expectations em todas as tabelas, com a escolha de `warn`/`drop`/`fail` documentada (comentários inline em cada `*_silver.py`)
+- [x] Tabelas de quarentena para registros inválidos (uma por fonte, lendo o mesmo `_read_and_standardize`/view e filtrando o complemento)
+- [x] VRA: tipagem, deduplicação e padronização de colunas entre layouts antigos e novos
+- [ ] VRA: conversão de horários locais para UTC (usando o fuso do aeroporto) — bloqueado por não ter timezone por aeroporto ainda (depende de lookup geográfico lat/long, não vem do OurAirports); `atraso_*_min` já está correto mesmo sem isso (diferença local-local)
+- [x] VRA: cálculo de `atraso_partida_min` e `atraso_chegada_min`
+- [ ] De-para de códigos de justificativa de atraso — tabela de referência da ANAC ainda não ingerida
+- [x] Clima: JSON achatado para granularidade aeroporto × hora (`clima_aeroporto_hora`)
+- [ ] Aeroportos: reconciliação ICAO/IATA ANAC × OurAirports, com relatório de não encontrados — hoje só tem quarentena de aeroportos sem ICAO dentro do próprio OurAirports; falta cruzar contra os ICAOs que a VRA realmente usa
+- [ ] Câmbio: série diária completa com forward-fill — decisão consciente de deixar pra Gold (ver nota no `bcb_silver.py`)
+- [x] Frota: `AUTO CDC` / `APPLY CHANGES` com SCD tipo 2, tratando duplicados e fora de ordem
+- [ ] Testes unitários das funções de transformação — ainda não escritos; validei o gerador da frota com scripts manuais, não com pytest
 
 ### Fase 3 – Gold / Modelagem dimensional (semana 6)
 
@@ -296,11 +296,11 @@ Catálogos sugeridos no Unity Catalog: `aero_dev` e `aero_prod`, com schemas `la
 
 ## 🧠 Decisões técnicas (ADRs)
 
-Registre aqui cada decisão relevante com contexto, opções consideradas e escolha.
+Lista completa, com contexto/opções consideradas, em `docs/decisoes.md`. Resumo aqui:
 
 | # | Data | Decisão | Motivo |
 |---|------|---------|--------|
-| 001 | | | |
+| 001 | 2026-10-12 | Client da ANP usa URL fixa (edição 2025, tabela 3.26) em vez de descobrir edição/tabela automaticamente. | Layout muda de forma séria entre edições (número da tabela aponta pra conteúdo diferente ano a ano); um scanner por conteúdo de header chegou a pegar a tabela errada. Fonte alimenta só 1 pergunta de negócio e já é grosseira (11 municípios/anual) — não compensa o custo de um discovery robusto. |
 | 002 | | | |
 
 ---
@@ -309,7 +309,11 @@ Registre aqui cada decisão relevante com contexto, opções consideradas e esco
 
 | Data | O que fiz | Dificuldades | Próximo passo |
 |------|-----------|--------------|---------------|
-| | | | |
+| 2026-09-27 a 2026-10-04 | Fundação do bundle (DABs, catálogo único `anac`, schemas por target) e ciclo completo da VRA (landing → bronze → silver). | Layout real da VRA (path aninhado ano/mês, preâmbulo no CSV, separador `;`, encoding), quirk do `src/` plano remapeado no wheel, `python_wheel_task` chamando entry point sem argumentos. | Replicar o padrão pra OurAirports. |
+| 2026-10-10 a 2026-10-11 | OurAirports e Open-Meteo completos (landing → bronze → silver). | Dedup de snapshot diário exige Materialized View (`Window`/`row_number()` não roda em streaming); `visibility` sempre nulo no Open-Meteo (limitação real da API, não bug). | BCB. |
+| 2026-10-12 | BCB completo; ANP (primeira tentativa de discovery automático, depois simplificado); frota sintética (gerador + bronze + silver via `apply_changes`). | ANP: número da tabela não é estável entre edições (ADR 001). Gerador da frota: bug no "fora de ordem" (desvio de 1-10 dias nunca cruzava o intervalo mínimo de 30 dias entre eventos) corrigido pra swap direto entre eventos adjacentes. | Gold — bus matrix e granularidade dos fatos. |
+| 2026-11-01 | Adicionada a Fase 6 (Ask Your Data) como extensão pra depois da Gold/ML. | — | Continuar fechando Fase 1/2 antes de pensar em Fase 6. |
+| 2026-12-13 | Retomada após pausa longa. Confirmado estado do repo, ANP fechado (bronze + silver), checklist desta página atualizada pra refletir o progresso real. | — | Fase 3: bus matrix, depois `dim_data`/`dim_hora`/`dim_aeroporto`/`fato_voo`. |
 
 ---
 
