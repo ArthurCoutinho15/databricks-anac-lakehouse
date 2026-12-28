@@ -238,18 +238,20 @@ Catálogos sugeridos no Unity Catalog: `aero_dev` e `aero_prod`, com schemas `la
 
 ### Fase 3 – Gold / Modelagem dimensional (semana 6)
 
-- [ ] Bus matrix desenhada em `docs/bus_matrix.md`
-- [ ] Granularidade de cada fato escrita **antes** de codar
-- [ ] `dim_data` e `dim_hora`
-- [ ] `dim_aeroporto` (conformada, role-playing origem/destino)
-- [ ] `dim_companhia`
-- [ ] `dim_aeronave` (SCD2)
-- [ ] `dim_justificativa`
-- [ ] `fato_voo` (grão: 1 voo por data prevista) com join ponto-no-tempo na `dim_aeronave`
-- [ ] `fato_clima_aeroporto_hora` (fato periódico)
-- [ ] Surrogate keys e membro desconhecido (`-1`) para chaves órfãs
-- [ ] Agregados para BI (ex.: pontualidade por rota × mês)
-- [ ] Query de validação: top 10 rotas com maior atraso médio em dias com precipitação > 5 mm, por companhia
+- [x] Bus matrix desenhada em `docs/bus_matrix.md`
+- [x] Granularidade de cada fato escrita **antes** de codar (no mesmo `bus_matrix.md`)
+- [x] `dim_data` e `dim_hora`
+- [x] `dim_aeroporto` (conformada, role-playing origem/destino)
+- [x] `dim_companhia` (degenerada — sem cadastro próprio entre as 6 fontes, derivada dos ICAOs distintos de VRA + frota)
+- [x] `dim_aeronave` (SCD2) — histórico já resolvido na Silver via `apply_changes`, Gold só adiciona surrogate key
+- [x] `dim_justificativa` (degenerada — de-para real da ANAC ainda pendente, ver Fase 2)
+- [x] `fato_voo` (grão: 1 voo por data prevista) com join ponto-no-tempo na `dim_aeronave` — **atribuição voo→aeronave é sintética** (VRA não tem matrícula; ver ADR em `docs/bus_matrix.md`)
+- [x] `fato_clima_aeroporto_hora` (fato periódico)
+- [x] Surrogate keys e membro desconhecido (`-1`) para chaves órfãs em todas as dimensões
+- [ ] Agregados para BI (ex.: pontualidade por rota × mês) — ainda não criados, só as dimensões/fatos base
+- [ ] Query de validação: top 10 rotas com maior atraso médio em dias com precipitação > 5 mm, por companhia — ainda não escrita/rodada
+
+Implementado como projeto dbt (`anac_lakehouse/dbt/gold/`, orquestrado via `dbt_task` no bundle), não Lakeflow — decisão tomada nesta fase, Silver continua em Lakeflow. 17 models (6 staging + 7 dimensões + 4 fatos), 43 testes. Rodado com sucesso no Databricks (`gold_dbt_job`).
 
 ### Fase 4 – ML (semanas 7 e 8)
 

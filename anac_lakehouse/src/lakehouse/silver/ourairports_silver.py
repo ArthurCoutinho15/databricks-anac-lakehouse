@@ -1,15 +1,33 @@
 """Silver do OurAirports: dim_aeroporto limpa, só com o snapshot mais recente por aeroporto.
 
-Pendência consciente: timezone por aeroporto não vem nesta fonte -- precisaria de um
-lookup geográfico lat/long -> timezone, fora de escopo por ora (ver anac_vra_silver.py).
+Timezone por aeroporto não vem na fonte (confirmado ao explorar o OurAirports) -- resolvido
+aqui via lookup geográfico lat/long -> timezone IANA com a lib timezonefinder (offline, sem
+API paga). É o que destrava a conversão de horário local -> UTC na VRA (anac_vra_silver.py).
 
 `spark` é injetado pelo runtime do Lakeflow Declarative Pipelines, não precisa importar.
 """
 
+import pandas as pd
 from pyspark import pipelines as dp
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
+
+
+@F.pandas_udf("string")
+def _timezone_at(latitude: pd.Series, longitude: pd.Series) -> pd.Series:
+    # TimezoneFinder carrega dados geográficos na memória -- uma instância por lote do
+    # pandas_udf (não por linha), nunca em import time (o driver não precisa dela).
+    from timezonefinder import TimezoneFinder
+
+    finder = TimezoneFinder()
+    return pd.Series(
+        [
+            finder.timezone_at(lat=lat, lng=lon) if pd.notna(lat) and pd.notna(lon) else None
+            for lat, lon in zip(latitude, longitude)
+        ]
+    )
+
 
 CATALOG = spark.conf.get("catalog", "anac")
 BRONZE_TABLE = f"{CATALOG}.bronze.ourairports"
@@ -71,7 +89,8 @@ def _read_data_and_standardize() -> DataFrame:
 # VRA podem referenciar um aeroporto que já fechou) -- é só sinal de monitoramento.
 @dp.expect("aerodromo_fechado_sinalizado", "tipo_aerodromo != 'closed'")
 def silver_aeroporto():
-    return _read_data_and_standardize()
+    df = _read_data_and_standardize()
+    return df.withColumn("timezone_iana", _timezone_at(F.col("latitude"), F.col("longitude")))
 
 
 @dp.table(
