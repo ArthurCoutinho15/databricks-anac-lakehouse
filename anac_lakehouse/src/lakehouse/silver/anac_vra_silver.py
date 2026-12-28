@@ -1,12 +1,14 @@
-"""Silver da VRA: tipagem, dedup e cálculo de atraso.
+"""Silver da VRA: tipagem, dedup, conversão de horário local -> UTC e cálculo de atraso.
 
-Pendências conscientes (dependem de dados que o projeto ainda não ingeriu):
-  - Conversão pra UTC por timezone do aeroporto -- precisa de uma dim_aeroporto com
-    timezone (OurAirports + lookup geográfico). Os horários aqui continuam em hora
-    local do aeroporto. atraso_partida_min/atraso_chegada_min continuam corretos mesmo
-    assim, pois são diferença local-local (mesmo fuso nas duas pontas).
+Pendência consciente restante:
   - De-para de código de justificativa -- precisa da tabela de referência da ANAC,
     ainda não ingerida. codigo_justificativa fica como veio da Bronze.
+
+Conversão pra UTC: join estático (stream-static, não precisa de watermark) contra
+silver.aeroporto pra pegar o timezone IANA (via timezonefinder, resolvido no
+ourairports_silver.py) do aeródromo de origem (pra partida) e de destino (pra chegada).
+atraso_partida_min/atraso_chegada_min continuam calculados em cima do horário local
+(diferença local-local já era correta antes disso, UTC não muda o resultado).
 
 `spark` é injetado pelo runtime do Lakeflow Declarative Pipelines, não precisa importar.
 """
@@ -17,6 +19,7 @@ from pyspark.sql import functions as F
 
 CATALOG = spark.conf.get("catalog", "anac")
 BRONZE_TABLE = f"{CATALOG}.bronze.vra"
+AEROPORTO_TABLE = f"{CATALOG}.silver.aeroporto"
 
 
 _COLUMN_RENAMES = {
@@ -80,6 +83,31 @@ def _read_and_standardize():
         )
     )
 
+    # Join estático (lookup de dimensão, não precisa de watermark) só pro timezone --
+    # origem converte os horários de partida, destino os de chegada.
+    aeroportos = spark.read.table(AEROPORTO_TABLE).select(F.col("icao"), F.col("timezone_iana"))
+    df = (
+        df.join(
+            aeroportos.withColumnRenamed("icao", "icao_aerodromo_origem").withColumnRenamed(
+                "timezone_iana", "_tz_origem"
+            ),
+            on="icao_aerodromo_origem",
+            how="left",
+        )
+        .join(
+            aeroportos.withColumnRenamed("icao", "icao_aerodromo_destino").withColumnRenamed(
+                "timezone_iana", "_tz_destino"
+            ),
+            on="icao_aerodromo_destino",
+            how="left",
+        )
+        .withColumn("partida_prevista_utc", F.to_utc_timestamp(F.col("partida_prevista"), F.col("_tz_origem")))
+        .withColumn("partida_real_utc", F.to_utc_timestamp(F.col("partida_real"), F.col("_tz_origem")))
+        .withColumn("chegada_prevista_utc", F.to_utc_timestamp(F.col("chegada_prevista"), F.col("_tz_destino")))
+        .withColumn("chegada_real_utc", F.to_utc_timestamp(F.col("chegada_real"), F.col("_tz_destino")))
+        .drop("_tz_origem", "_tz_destino")
+    )
+
     # Dedup incremental streaming-compatível: row_number()/Window não funciona em
     # streaming (exigiria um estado ilimitado); dropDuplicatesWithinWatermark é o
     # equivalente suportado, usando partida_prevista como tempo de evento.
@@ -91,8 +119,9 @@ def _read_and_standardize():
 @dp.table(
     name="vra",
     comment=(
-        "Voos VRA tipados, deduplicados por voo e com atraso calculado. Horários ainda em "
-        "hora local do aeroporto -- ver pendência de timezone no topo do arquivo."
+        "Voos VRA tipados, deduplicados por voo e com atraso calculado. Colunas *_utc "
+        "convertidas pro timezone do aeroporto de origem/destino; colunas locais originais "
+        "mantidas (úteis pra exibição)."
     ),
 )
 @dp.expect_or_drop("tem_numero_voo", "numero_voo IS NOT NULL")
