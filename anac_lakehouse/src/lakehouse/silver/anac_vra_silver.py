@@ -84,23 +84,25 @@ def _read_and_standardize():
     )
 
     # Join estático (lookup de dimensão, não precisa de watermark) só pro timezone --
-    # origem converte os horários de partida, destino os de chegada.
-    aeroportos = spark.read.table(AEROPORTO_TABLE).select(F.col("icao"), F.col("timezone_iana"))
+    # origem converte os horários de partida, destino os de chegada. Duas LEITURAS
+    # independentes da tabela (não uma reusada com rename) -- reusar a mesma linhagem
+    # nos dois joins é um clássico de ambiguidade de atributo em self-join no Spark,
+    # que pode resolver silenciosamente errado (nulo) em vez de dar erro de análise.
+    aeroportos_origem = (
+        spark.read.table(AEROPORTO_TABLE)
+        .select(F.col("icao"), F.col("timezone_iana"))
+        .withColumnRenamed("icao", "icao_aerodromo_origem")
+        .withColumnRenamed("timezone_iana", "_tz_origem")
+    )
+    aeroportos_destino = (
+        spark.read.table(AEROPORTO_TABLE)
+        .select(F.col("icao"), F.col("timezone_iana"))
+        .withColumnRenamed("icao", "icao_aerodromo_destino")
+        .withColumnRenamed("timezone_iana", "_tz_destino")
+    )
     df = (
-        df.join(
-            aeroportos.withColumnRenamed("icao", "icao_aerodromo_origem").withColumnRenamed(
-                "timezone_iana", "_tz_origem"
-            ),
-            on="icao_aerodromo_origem",
-            how="left",
-        )
-        .join(
-            aeroportos.withColumnRenamed("icao", "icao_aerodromo_destino").withColumnRenamed(
-                "timezone_iana", "_tz_destino"
-            ),
-            on="icao_aerodromo_destino",
-            how="left",
-        )
+        df.join(aeroportos_origem, on="icao_aerodromo_origem", how="left")
+        .join(aeroportos_destino, on="icao_aerodromo_destino", how="left")
         .withColumn("partida_prevista_utc", F.to_utc_timestamp(F.col("partida_prevista"), F.col("_tz_origem")))
         .withColumn("partida_real_utc", F.to_utc_timestamp(F.col("partida_real"), F.col("_tz_origem")))
         .withColumn("chegada_prevista_utc", F.to_utc_timestamp(F.col("chegada_prevista"), F.col("_tz_destino")))
