@@ -36,6 +36,7 @@ ingest_anp = "anac_lakehouse.lakehouse.landing.anp_ingestion:main"
 anp_bronze = "anac_lakehouse.lakehouse.bronze.anp_bronze:main"
 ingest_frota = "anac_lakehouse.lakehouse.landing.frota_ingestion:main"
 frota_bronze = "anac_lakehouse.lakehouse.bronze.frota_bronze:main"
+feature_rota_atraso = "anac_lakehouse.ml.features.rota_atraso_features:main"
 
 [build-system]
 requires = ["hatchling"]

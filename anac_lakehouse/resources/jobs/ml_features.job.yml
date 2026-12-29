@@ -1,0 +1,19 @@
+resources:
+  jobs:
+    ml_features_job:
+      name: ml_features_job
+      tasks:
+        - task_key: feature_rota_atraso
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_rota_atraso
+            parameters:
+              - ${var.catalog}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../../dist/*.whl
+              - databricks-feature-engineering
