@@ -10,6 +10,41 @@ resources:
             entry_point: feature_rota_atraso
             parameters:
               - ${var.catalog}
+        - task_key: feature_clima_aeroporto
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_clima_aeroporto
+            parameters:
+              - ${var.catalog}
+        - task_key: feature_calendario
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_calendario
+            parameters:
+              - ${var.catalog}
+        - task_key: feature_cambio_dolar
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_cambio_dolar
+            parameters:
+              - ${var.catalog}
+        - task_key: feature_preco_qav
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_preco_qav
+            parameters:
+              - ${var.catalog}
+        - task_key: feature_aeronave
+          environment_key: default
+          python_wheel_task:
+            package_name: anac_lakehouse
+            entry_point: feature_aeronave
+            parameters:
+              - ${var.catalog}
       environments:
         - environment_key: default
           spec:
