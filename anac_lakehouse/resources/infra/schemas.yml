@@ -23,3 +23,8 @@ resources:
       catalog_name: ${var.catalog}
       name: gold
       comment: "Gold schema for aggregated data"
+
+    ml:
+      catalog_name: ${var.catalog}
+      name: ml
+      comment: "Feature tables, models and batch predictions for the delay prediction model"
