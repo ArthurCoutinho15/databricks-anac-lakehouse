@@ -2,7 +2,7 @@ import logging
 import sys
 
 import holidays
-from databricks.feature_engineering import FeatureEngineeringClient
+from anac_lakehouse.ml.features._common import create_or_replace_feature_table
 from pyspark.sql import Row, SparkSession
 from pyspark.sql.types import BooleanType, DateType, StructField, StructType
 
@@ -35,18 +35,13 @@ def build_calendario(spark: SparkSession, catalog: str):
     rows = [Row(data=d, feriado=d in feriados_br, alta_temporada=d.month in _ALTA_TEMPORADA_MESES) for d in datas]
     features = spark.createDataFrame(rows, schema=_SCHEMA)
 
-    fe = FeatureEngineeringClient()
-    table_name = f"{catalog}.ml.calendario_feriado"
-
-    if spark.catalog.tableExists(table_name):
-        fe.write_table(name=table_name, df=features, mode="overwrite")
-    else:
-        fe.create_table(
-            name=table_name,
-            primary_keys=["data"],
-            df=features,
-            description=FEATURE_TABLE_COMMENT,
-        )
+    create_or_replace_feature_table(
+        spark,
+        table_name=f"{catalog}.ml.calendario_feriado",
+        df=features,
+        primary_keys=["data"],
+        description=FEATURE_TABLE_COMMENT,
+    )
 
 
 def main():
