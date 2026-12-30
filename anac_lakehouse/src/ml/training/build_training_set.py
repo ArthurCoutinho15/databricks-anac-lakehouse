@@ -110,7 +110,7 @@ def _feature_lookups(catalog: str) -> list[FeatureLookup]:
         FeatureLookup(
             table_name=f"{catalog}.ml.cambio_dolar_venda",
             lookup_key=["serie_nome"],
-            timestamp_lookup_key="partida_prevista",
+            timestamp_lookup_key="data_partida",
             feature_names=["cambio_dolar_venda"],
         ),
         FeatureLookup(
