@@ -17,21 +17,24 @@ def validate(spark: SparkSession, catalog: str):
     modelo em cima dele.
     """
     df = build_training_set(spark, catalog).load_df()
-    df.cache()
+    colunas_features = [c for c in df.columns if c != LABEL_COLUMN]
 
-    total = df.count()
-    positivos = df.where(F.col(LABEL_COLUMN) == 1).count()
+    # cache()/persist() não rodam em serverless (PERSIST TABLE not supported) -- junta
+    # tudo numa única passada de agregação em vez de contar o df várias vezes.
+    agregados = df.select(
+        F.count("*").alias("total"),
+        F.sum(F.col(LABEL_COLUMN)).alias("positivos"),
+        *[F.sum(F.col(c).isNull().cast("int")).alias(f"nulos__{c}") for c in colunas_features],
+    ).first()
+
+    total = agregados["total"]
+    positivos = agregados["positivos"]
     logger.info("Training set: %d linhas, %.4f%% positivos (%s=1)", total, 100 * positivos / total, LABEL_COLUMN)
 
-    nulos = df.select([F.sum(F.col(c).isNull().cast("int")).alias(c) for c in df.columns if c != LABEL_COLUMN]).first()
-    for coluna in df.columns:
-        if coluna == LABEL_COLUMN:
-            continue
-        qtd_nulos = nulos[coluna]
+    for coluna in colunas_features:
+        qtd_nulos = agregados[f"nulos__{coluna}"]
         if qtd_nulos:
             logger.info("Coluna %s: %d nulos (%.4f%%)", coluna, qtd_nulos, 100 * qtd_nulos / total)
-
-    df.unpersist()
 
 
 def main():
