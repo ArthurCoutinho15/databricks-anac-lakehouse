@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from databricks.feature_engineering import FeatureEngineeringClient
+from anac_lakehouse.ml.features._common import create_or_replace_feature_table
 from pyspark.sql import SparkSession
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -19,18 +19,13 @@ FEATURE_TABLE_COMMENT = (
 def build_aeronave(spark: SparkSession, catalog: str):
     features = spark.table(f"{catalog}.gold.dim_aeronave").select("sk_aeronave", "modelo", "fabricante")
 
-    fe = FeatureEngineeringClient()
-    table_name = f"{catalog}.ml.aeronave_modelo_fabricante"
-
-    if spark.catalog.tableExists(table_name):
-        fe.write_table(name=table_name, df=features, mode="overwrite")
-    else:
-        fe.create_table(
-            name=table_name,
-            primary_keys=["sk_aeronave"],
-            df=features,
-            description=FEATURE_TABLE_COMMENT,
-        )
+    create_or_replace_feature_table(
+        spark,
+        table_name=f"{catalog}.ml.aeronave_modelo_fabricante",
+        df=features,
+        primary_keys=["sk_aeronave"],
+        description=FEATURE_TABLE_COMMENT,
+    )
 
 
 def main():

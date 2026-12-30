@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from databricks.feature_engineering import FeatureEngineeringClient
+from anac_lakehouse.ml.features._common import create_or_replace_feature_table
 from pyspark.sql import SparkSession, Window
 from pyspark.sql import functions as F
 
@@ -35,18 +35,13 @@ def build_taxa_atraso_rota(spark: SparkSession, catalog: str):
         F.avg("atrasou_15min").over(janela_30d_anteriores).alias("taxa_atraso_rota_30d"),
     )
 
-    fe = FeatureEngineeringClient()
-    table_name = f"{catalog}.ml.taxa_atraso_rota_30d"
-
-    if spark.catalog.tableExists(table_name):
-        fe.write_table(name=table_name, df=features, mode="overwrite")
-    else:
-        fe.create_table(
-            name=table_name,
-            primary_keys=["chave_voo"],
-            df=features,
-            description=FEATURE_TABLE_COMMENT,
-        )
+    create_or_replace_feature_table(
+        spark,
+        table_name=f"{catalog}.ml.taxa_atraso_rota_30d",
+        df=features,
+        primary_keys=["chave_voo"],
+        description=FEATURE_TABLE_COMMENT,
+    )
 
 
 def main():
