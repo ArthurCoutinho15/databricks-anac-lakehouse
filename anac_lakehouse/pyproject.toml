@@ -43,6 +43,7 @@ feature_calendario = "anac_lakehouse.ml.features.calendario_features:main"
 feature_cambio_dolar = "anac_lakehouse.ml.features.economico_features:main"
 feature_preco_qav = "anac_lakehouse.ml.features.qav_features:main"
 feature_aeronave = "anac_lakehouse.ml.features.aeronave_features:main"
+validate_training_set = "anac_lakehouse.ml.training.validate_training_set:main"
 
 [build-system]
 requires = ["hatchling"]
