@@ -12,6 +12,7 @@ dependencies = [
     "requests",
     "beautifulsoup4",
     "faker",
+    "holidays",
 ]
 
 [dependency-groups]
@@ -37,6 +38,11 @@ anp_bronze = "anac_lakehouse.lakehouse.bronze.anp_bronze:main"
 ingest_frota = "anac_lakehouse.lakehouse.landing.frota_ingestion:main"
 frota_bronze = "anac_lakehouse.lakehouse.bronze.frota_bronze:main"
 feature_rota_atraso = "anac_lakehouse.ml.features.rota_atraso_features:main"
+feature_clima_aeroporto = "anac_lakehouse.ml.features.clima_features:main"
+feature_calendario = "anac_lakehouse.ml.features.calendario_features:main"
+feature_cambio_dolar = "anac_lakehouse.ml.features.economico_features:main"
+feature_preco_qav = "anac_lakehouse.ml.features.qav_features:main"
+feature_aeronave = "anac_lakehouse.ml.features.aeronave_features:main"
 
 [build-system]
 requires = ["hatchling"]
